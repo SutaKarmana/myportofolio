@@ -1,23 +1,31 @@
 from django.shortcuts import get_object_or_404
 from rest_framework import status
-from rest_framework.authentication import SessionAuthentication
+from rest_framework.authentication import SessionAuthentication, TokenAuthentication
 from rest_framework.decorators import (
     api_view, authentication_classes, permission_classes,
 )
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
-from main.models import Award, Experience, Project
+from main.models import Award, Education, Experience, Project
 from main.permissions import (
+    IsEducationOwnerOrReadOnly,
     IsExperienceOwnerOrEditorOrReadOnly, IsPortfolioOwnerOrEditorOrReadOnly, IsPortfolioOwnerOrReadOnly,
 )
 from main.serializers import (
-    AwardQuerySerializer, AwardSerializer, ExperienceQuerySerializer, ExperienceSerializer,
+    AwardQuerySerializer, AwardSerializer, EducationSerializer,
+    ExperienceQuerySerializer, ExperienceSerializer,
     ProjectSerializer,
 )
 
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def api_logout(request):
+    if request.auth is not None:
+        request.auth.delete()
+    return Response(status=status.HTTP_204_NO_CONTENT)
+
 @api_view(["GET", "HEAD", "POST"])
-@authentication_classes([SessionAuthentication])
 @permission_classes([IsPortfolioOwnerOrReadOnly])
 def project_list(request):
     if request.method in ("GET", "HEAD"):
@@ -69,6 +77,27 @@ def project_star(request, project_id):
         project.starred_by.add(request.user)
     serializer = ProjectSerializer(project, context={"request": request})
     return Response(serializer.data)
+
+
+@api_view(["GET", "HEAD", "POST"])
+@authentication_classes([TokenAuthentication])
+@permission_classes([IsEducationOwnerOrReadOnly])
+def education_list(request):
+    if request.method == "POST":
+        serializer = EducationSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+    education = Education.objects.order_by("-started_year", "institusi", "id")
+    return Response(EducationSerializer(education, many=True).data)
+
+
+@api_view(["GET", "HEAD"])
+@permission_classes([AllowAny])
+def education_detail(request, education_id):
+    education = get_object_or_404(Education, pk=education_id)
+    return Response(EducationSerializer(education).data)
 
 
 @api_view(["GET", "HEAD", "POST"])

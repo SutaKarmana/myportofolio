@@ -9,6 +9,10 @@ class IsPortfolioOwnerOrReadOnly(BasePermission):
             or request.user.is_superuser
         )
 
+class IsEducationOwnerOrReadOnly(IsPortfolioOwnerOrReadOnly):
+    message = "Hanya pemilik portofolio dapat menambah data edukasi."
+
+
 class IsPortfolioOwnerOrEditorOrReadOnly(BasePermission):
     """Izin edit mengikuti permission model yang juga dipakai view HTML."""
 

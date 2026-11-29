@@ -1,7 +1,7 @@
 from django.utils.html import strip_tags
 from rest_framework import serializers
 
-from main.models import Award, Experience, Project
+from main.models import Award, Education, Experience, Project
 from main.uploads import store_experience_thumbnail, validate_experience_thumbnail
 
 
@@ -42,6 +42,37 @@ class ProjectSerializer(serializers.ModelSerializer):
 
     def get_starred_by_names(self, obj):
         return ", ".join(user.username for user in obj.starred_by.all())
+
+
+class EducationSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Education
+        fields = (
+            "id", "institusi", "program", "description",
+            "started_year", "ended_year", "thumbnail",
+        )
+        read_only_fields = ("id",)
+
+    def validate(self, attrs):
+        errors = {}
+        for field in ("institusi", "program", "description"):
+            if field in attrs:
+                attrs[field] = strip_tags(attrs[field]).strip()
+                if not attrs[field]:
+                    errors[field] = "Isian tidak boleh kosong atau hanya berisi tag HTML."
+
+        start = attrs.get("started_year")
+        end = attrs.get("ended_year")
+        if start is not None and end is not None and end < start:
+            errors["ended_year"] = "Tahun selesai tidak boleh sebelum tahun mulai."
+
+        thumbnail = attrs.get("thumbnail")
+        if thumbnail and not thumbnail.lower().startswith(("http://", "https://")):
+            errors["thumbnail"] = "URL harus menggunakan http:// atau https://."
+
+        if errors:
+            raise serializers.ValidationError(errors)
+        return attrs
 
 
 class AwardSerializer(serializers.ModelSerializer):
